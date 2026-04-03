@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CF AI Crawl Advisor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --cf-orange: #f6821f;
+      --cf-dark: #1a1a2e;
+      --bg: #0f0f1a;
+      --surface: #1c1c2e;
+      --surface2: #252538;
+      --border: #2e2e4a;
+      --text: #e8e8f0;
+      --text-muted: #8888aa;
+      --user-bg: #1e3a5f;
+      --assistant-bg: #1c1c2e;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .cf-logo {
+      width: 32px;
+      height: 32px;
+      background: var(--cf-orange);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: white;
+    }
+
+    header h1 {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    header p {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .header-right {
+      margin-left: auto;
+      display: flex;
+      gap: 8px;
+    }
+
+    button.reset-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    button.reset-btn:hover {
+      border-color: var(--cf-orange);
+      color: var(--cf-orange);
+    }
+
+    .chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scroll-behavior: smooth;
+    }
+
+    .welcome {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      max-width: 680px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .welcome h2 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--cf-orange);
+    }
+
+    .welcome p {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+
+    .welcome ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .welcome ul li {
+      font-size: 13px;
+      color: var(--text-muted);
+      padding-left: 16px;
+      position: relative;
+    }
+
+    .welcome ul li::before {
+      content: "→";
+      position: absolute;
+      left: 0;
+      color: var(--cf-orange);
+    }
+
+    .message-row {
+      display: flex;
+      gap: 12px;
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .message-row.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .avatar.user { background: var(--cf-orange); color: white; }
+    .avatar.assistant { background: var(--surface2); color: var(--cf-orange); border: 1px solid var(--border); }
+
+    .bubble {
+      background: var(--assistant-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      font-size: 14px;
+      line-height: 1.65;
+      max-width: calc(100% - 44px);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .message-row.user .bubble {
+      background: var(--user-bg);
+      border-color: #1e3a5f;
+    }
+
+    .bubble .policy-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      margin: 0 2px;
+    }
+
+    .tag-block { background: #3d1111; color: #ff6b6b; }
+    .tag-allow { background: #0d3320; color: #4ade80; }
+    .tag-charge { background: #2d2200; color: #fbbf24; }
+
+    .typing-indicator {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      padding: 14px 16px;
+    }
+
+    .typing-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--text-muted);
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-6px); }
+    }
+
+    .input-area {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 16px 20px;
+      flex-shrink: 0;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      max-width: 780px;
+      margin: 0 auto;
+      align-items: flex-end;
+    }
+
+    textarea {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      padding: 12px 14px;
+      resize: none;
+      min-height: 48px;
+      max-height: 140px;
+      outline: none;
+      transition: border-color 0.15s;
+      line-height: 1.5;
+    }
+
+    textarea:focus { border-color: var(--cf-orange); }
+    textarea::placeholder { color: var(--text-muted); }
+
+    button.send-btn {
+      background: var(--cf-orange);
+      border: none;
+      border-radius: var(--radius);
+      color: white;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 12px 20px;
+      cursor: pointer;
+      height: 48px;
+      flex-shrink: 0;
+      transition: opacity 0.15s;
+    }
+
+    button.send-btn:hover:not(:disabled) { opacity: 0.88; }
+    button.send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .status-bar {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 8px;
+      max-width: 780px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .error-msg {
+      color: #ff6b6b;
+      font-size: 13px;
+      padding: 10px 14px;
+      background: #3d1111;
+      border: 1px solid #5a1a1a;
+      border-radius: 8px;
+    }
+
+    @media (max-width: 600px) {
+      .chat-container { padding: 12px; }
+      .input-area { padding: 12px; }
+      header { padding: 12px 14px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="cf-logo">CF</div>
+  <div>
+    <h1>AI Crawl Advisor</h1>
+    <p>Powered by Cloudflare Workers AI · Llama 3.3 70B</p>
+  </div>
+  <div class="header-right">
+    <button class="reset-btn" id="resetBtn">New session</button>
+  </div>
+</header>
+
+<div class="chat-container" id="chat">
+  <div class="welcome">
+    <h2>Get your personalized AI crawler policy</h2>
+    <p>
+      Describe your website and I'll analyze how AI crawlers interact with your content —
+      then generate a specific <strong>ALLOW / BLOCK / CHARGE</strong> recommendation for
+      each crawler category using Cloudflare's AI Crawl Control system.
+    </p>
+    <p>Tell me about:</p>
+    <ul>
+      <li>What kind of content you publish</li>
+      <li>How you monetize (ads, subscriptions, e-commerce…)</li>
+      <li>Any concerns about AI companies using your content</li>
+    </ul>
+  </div>
+</div>
+
+<div class="input-area">
+  <div class="input-row">
+    <textarea
+      id="messageInput"
+      placeholder="Describe your website…"
+      rows="1"
+    ></textarea>
+    <button class="send-btn" id="sendBtn">Send</button>
+  </div>
+  <div class="status-bar" id="statusBar">
+    Cloudflare Workflows · Durable Objects · Workers AI
+  </div>
+</div>
+
+<script>
+  // Generate a stable session ID for this browser tab
+  let sessionId = sessionStorage.getItem("crawl_advisor_session");
+  if (!sessionId) {
+    sessionId = crypto.randomUUID();
+    sessionStorage.setItem("crawl_advisor_session", sessionId);
+  }
+
+  const chat = document.getElementById("chat");
+  const input = document.getElementById("messageInput");
+  const sendBtn = document.getElementById("sendBtn");
+  const statusBar = document.getElementById("statusBar");
+  const resetBtn = document.getElementById("resetBtn");
+
+  let isLoading = false;
+
+  // Auto-resize textarea
+  input.addEventListener("input", () => {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 140) + "px";
+  });
+
+  // Send on Enter (Shift+Enter for newline)
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  });
+
+  sendBtn.addEventListener("click", send);
+  resetBtn.addEventListener("click", resetSession);
+
+  function scrollToBottom() {
+    chat.scrollTo({ top: chat.scrollHeight, behavior: "smooth" });
+  }
+
+  function addMessage(role, content) {
+    const row = document.createElement("div");
+    row.className = `message-row ${role}`;
+
+    const avatar = document.createElement("div");
+    avatar.className = `avatar ${role}`;
+    avatar.textContent = role === "user" ? "You" : "CF";
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = content;
+
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+    chat.appendChild(row);
+    scrollToBottom();
+    return bubble;
+  }
+
+  function addTyping() {
+    const row = document.createElement("div");
+    row.className = "message-row assistant";
+    row.id = "typing";
+
+    const avatar = document.createElement("div");
+    avatar.className = "avatar assistant";
+    avatar.textContent = "CF";
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble typing-indicator";
+    for (let i = 0; i < 3; i++) {
+      const dot = document.createElement("div");
+      dot.className = "typing-dot";
+      bubble.appendChild(dot);
+    }
+
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+    chat.appendChild(row);
+    scrollToBottom();
+  }
+
+  function removeTyping() {
+    const el = document.getElementById("typing");
+    if (el) el.remove();
+  }
+
+  function setLoading(loading) {
+    isLoading = loading;
+    sendBtn.disabled = loading;
+    input.disabled = loading;
+    if (loading) {
+      statusBar.textContent = "Running 3-step Workflow: classify → analyze → recommend…";
+      addTyping();
+    } else {
+      statusBar.textContent = "Cloudflare Workflows · Durable Objects · Workers AI";
+      removeTyping();
+    }
+  }
+
+  async function send() {
+    const message = input.value.trim();
+    if (!message || isLoading) return;
+
+    input.value = "";
+    input.style.height = "auto";
+
+    addMessage("user", message);
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, sessionId }),
+      });
+
+      const data = await res.json();
+      removeTyping();
+
+      if (!res.ok || data.error) {
+        const errRow = document.createElement("div");
+        errRow.className = "message-row assistant";
+        const av = document.createElement("div");
+        av.className = "avatar assistant";
+        av.textContent = "CF";
+        const bubble = document.createElement("div");
+        bubble.className = "bubble error-msg";
+        bubble.textContent = data.error || "Something went wrong. Please try again.";
+        errRow.appendChild(av);
+        errRow.appendChild(bubble);
+        chat.appendChild(errRow);
+      } else {
+        addMessage("assistant", data.message);
+      }
+    } catch (err) {
+      removeTyping();
+      const errRow = document.createElement("div");
+      errRow.className = "message-row assistant";
+      const av = document.createElement("div");
+      av.className = "avatar assistant";
+      av.textContent = "CF";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble error-msg";
+      bubble.textContent = "Network error — is wrangler dev running?";
+      errRow.appendChild(av);
+      errRow.appendChild(bubble);
+      chat.appendChild(errRow);
+    } finally {
+      setLoading(false);
+      input.focus();
+      scrollToBottom();
+    }
+  }
+
+  async function resetSession() {
+    if (isLoading) return;
+    try {
+      await fetch("/api/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId }),
+      });
+    } catch (_) {}
+
+    sessionId = crypto.randomUUID();
+    sessionStorage.setItem("crawl_advisor_session", sessionId);
+
+    // Clear chat and re-add welcome
+    chat.innerHTML = `
+      <div class="welcome">
+        <h2>Get your personalized AI crawler policy</h2>
+        <p>
+          Describe your website and I'll analyze how AI crawlers interact with your content —
+          then generate a specific <strong>ALLOW / BLOCK / CHARGE</strong> recommendation for
+          each crawler category using Cloudflare's AI Crawl Control system.
+        </p>
+        <p>Tell me about:</p>
+        <ul>
+          <li>What kind of content you publish</li>
+          <li>How you monetize (ads, subscriptions, e-commerce…)</li>
+          <li>Any concerns about AI companies using your content</li>
+        </ul>
+      </div>
+    `;
+    input.focus();
+  }
+
+  // Focus input on load
+  window.addEventListener("load", () => input.focus());
+</script>
+</body>
+</html>
